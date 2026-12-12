@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.backtest import BacktestConfig, TabularHitPredictor, TimeMachineBacktest  # noqa: E402
+from src.backtest.capacity import capacity_report  # noqa: E402
 from src.pipeline.data_generator import generate_miniso_sample_data  # noqa: E402
 
 DISCLAIMER = (
@@ -80,7 +81,9 @@ def plot_metrics(results: dict, output_path: Path) -> None:
     plt.close(fig)
 
 
-def run_experiment(output_dir: Path, n_products: int = 2_400) -> dict:
+def run_experiment(
+    output_dir: Path, n_products: int = 2_400, *, hit_value: float = 1.0, review_cost: float = 0.0
+) -> dict:
     data = generate_miniso_sample_data(n_products=n_products, n_days=720, seed=42)
     config = BacktestConfig(
         train_window=180,
@@ -98,7 +101,9 @@ def run_experiment(output_dir: Path, n_products: int = 2_400) -> dict:
     }
     results = {name: backtest.run(data, predictor) for name, predictor in predictors.items()}
 
+    scenarios = capacity_report(results, hit_value=hit_value, review_cost=review_cost)
     output_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(scenarios).to_csv(output_dir / "review_capacity.csv", index=False)
     plot_metrics(results, output_dir / "backtest_metrics.png")
     summary_rows = []
     for name, result in results.items():
@@ -112,6 +117,12 @@ def run_experiment(output_dir: Path, n_products: int = 2_400) -> dict:
         "evidence_level": "synthetic_demo",
         "disclaimer": DISCLAIMER,
         "generated_by": "scripts/run_backtest.py",
+        "review_capacity": {
+            "hit_value": hit_value,
+            "review_cost": review_cost,
+            "unit": "hypothetical per-window utility, not realized profit",
+            "scenarios": scenarios,
+        },
         "dataset": {
             "generator": "synthetic-demo-v2",
             "n_products": len(data),
@@ -145,8 +156,12 @@ def main() -> None:
         help="Directory for JSON, CSV and PNG artifacts.",
     )
     parser.add_argument("--n-products", type=int, default=2_400)
+    parser.add_argument("--hit-value", type=float, default=1.0, help="Scenario value per hit")
+    parser.add_argument("--review-cost", type=float, default=0.0, help="Scenario cost per review")
     args = parser.parse_args()
-    payload = run_experiment(args.output_dir, n_products=args.n_products)
+    payload = run_experiment(
+        args.output_dir, n_products=args.n_products, hit_value=args.hit_value, review_cost=args.review_cost
+    )
 
     print(DISCLAIMER)
     print(f"Artifacts: {args.output_dir.resolve()}")

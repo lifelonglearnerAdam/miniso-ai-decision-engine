@@ -107,6 +107,12 @@ flowchart LR
 
 以下命令用于赛事技术评审复核实现与实验，不是面向企业使用者的产品操作手册。
 
+### 评估每轮能复核多少个候选
+
+运行 `python scripts/run_backtest.py --n-products 1200 --hit-value 10 --review-cost 3 --output-dir artifacts/capacity`，打开 `review_capacity.csv`。每个模型、每个候选数 K 占一行。先对照 `mean_extra_hits` 和 `worst_extra_hits`，看模型相对历史品类基线平均多选中多少、最差一轮少选中多少。`wins`、`ties`、`losses` 按相同时间窗口逐一比较。窗口有重叠，不能当成独立试验。
+
+`mean_utility` 按每命中一个候选得 10 个单位、每看一个候选花 3 个单位计算。可替换这两项假设。`break_even_cost_per_review` 给出在这批合成样本上收支相抵的单次复核成本。数值用于比较假设，不作企业利润预测。
+
 ### 1. 复核环境
 
 ```bash
